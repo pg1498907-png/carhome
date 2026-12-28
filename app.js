@@ -1,317 +1,60 @@
 "use strict";
-
-/* CarHome site behaviour. External script only (CSP: script-src 'self').
-   No network calls, no tracking, no data leaves the device.
-   Checklist state is kept in localStorage on this device only. */
-
-(function () {
-  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  /* ---------- Live clock / date / greeting ---------- */
-  var clockEl = document.getElementById("huClock");
-  var dateEl = document.getElementById("huDate");
-  var greetEl = document.getElementById("huGreeting");
-
-  function updateClock() {
-    var d = new Date();
-    var hh = String(d.getHours()).padStart(2, "0");
-    var mm = String(d.getMinutes()).padStart(2, "0");
-    if (clockEl) clockEl.textContent = hh + ":" + mm;
-    var days = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-    var months = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
-                  "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
-    if (dateEl) {
-      dateEl.textContent = days[d.getDay()] + "  " + d.getDate() + " " + months[d.getMonth()];
-    }
-    if (greetEl) {
-      var h = d.getHours();
-      greetEl.textContent =
-        (h < 12 ? "Good morning" : (h < 18 ? "Good afternoon" : "Good evening")) + ", GAHLOT";
-    }
+(function(){
+  var reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+  function $(id){return document.getElementById(id)}
+  /* clock */
+  function clock(){var d=new Date(),h=d.getHours();
+    if($("huClock"))$("huClock").textContent=String(h).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    var days=["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"],months=["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
+    if($("huDate"))$("huDate").textContent=days[d.getDay()]+"  "+d.getDate()+" "+months[d.getMonth()];
+    if($("huGreeting"))$("huGreeting").textContent=(h<12?"Good morning":h<18?"Good afternoon":"Good evening")+", GAHLOT";
   }
-  updateClock();
-  window.setInterval(updateClock, 15000);
-
-  /* ---------- Day / night preview ---------- */
-  var canvasWrap = document.getElementById("huCanvas");
-  var btnNight = document.getElementById("btnNight");
-  var btnDay = document.getElementById("btnDay");
-  var pillSun = document.getElementById("pillSun");
-  var nightMode = true;
-
-  function setTheme(night) {
-    nightMode = night;
-    if (canvasWrap) canvasWrap.classList.toggle("day", !night);
-    if (btnNight) {
-      btnNight.classList.toggle("is-active", night);
-      btnNight.setAttribute("aria-pressed", String(night));
-    }
-    if (btnDay) {
-      btnDay.classList.toggle("is-active", !night);
-      btnDay.setAttribute("aria-pressed", String(!night));
-    }
-    drawGauge();
+  clock();setInterval(clock,15000);
+  /* theme */
+  var night=true,themeBtn=$("themeBtn"),cockpit=document.querySelector(".cockpit");
+  function setTheme(n){night=n;if(cockpit)cockpit.classList.toggle("day",!n);if(themeBtn){themeBtn.textContent=n?"Night":"Day";themeBtn.setAttribute("aria-pressed",String(n))}draw()}
+  if(themeBtn)themeBtn.addEventListener("click",function(){setTheme(!night)});
+  /* gauge */
+  var gauge=$("gaugeCanvas"),ctx=gauge?gauge.getContext("2d"):null,speed=0,target=0,top=0,raf=null;
+  function draw(){if(!ctx)return;var dpr=window.devicePixelRatio||1,size=290;gauge.width=size*dpr;gauge.height=size*dpr;ctx.save();ctx.scale(dpr,dpr);
+    var cx=size/2,cy=size/2+4,r=size*.45,arc=r-10,start=135*Math.PI/180,sweep=270*Math.PI/180,now=sweep*(speed/220);
+    ctx.lineCap="round";ctx.lineWidth=8.5;ctx.strokeStyle="rgba(255,255,255,.14)";ctx.beginPath();ctx.arc(cx,cy,arc,start,start+sweep);ctx.stroke();
+    if(now>.015){var g=ctx.createLinearGradient(cx-arc,cy+arc,cx+arc,cy-arc);g.addColorStop(0,night?"#FF6B2B":"#38BDF8");g.addColorStop(1,night?"#FF2E4C":"#fff");ctx.strokeStyle=g;ctx.beginPath();ctx.arc(cx,cy,arc,start,start+now);ctx.stroke()}
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    for(var s=0;s<=220;s+=20){var rad=start+sweep*(s/220);ctx.fillStyle=s<=speed?"#fff":"rgba(255,255,255,.68)";ctx.font="600 11px sans-serif";ctx.fillText(String(s),cx+(r-26)*Math.cos(rad),cy+(r-26)*Math.sin(rad))}
+    ctx.fillStyle="#fff";ctx.font="300 62px sans-serif";ctx.fillText(String(Math.round(speed)),cx,cy-2);
+    ctx.fillStyle=night?"#FF8C42":"#7AD7F0";ctx.font="700 11px sans-serif";ctx.fillText("KM / H",cx,cy+36);ctx.restore()}
+  function tick(){var diff=target-speed;if(Math.abs(diff)<.25){speed=target;draw();raf=null;return}speed+=diff*.16;var r=Math.round(speed);if(r>top){top=r;if($("telTopSpeed"))$("telTopSpeed").textContent=top+" km/h"}draw();raf=requestAnimationFrame(tick)}
+  function setSpeed(v){target=v;if(reduced.matches){speed=v;draw();return}if(!raf)raf=requestAnimationFrame(tick)}
+  if($("btnSweep"))$("btnSweep").addEventListener("click",function(){setSpeed(128);setTimeout(function(){setSpeed(0)},1100)});
+  draw();if(!reduced.matches){setTimeout(function(){setSpeed(64)},350);setTimeout(function(){setSpeed(0)},1350)}
+  /* multi-device demo */
+  var last="iPhone A",connected="iPhone A";
+  function updateMulti(){var on=[].slice.call(document.querySelectorAll(".phone.is-on")).map(function(b){return b.getAttribute("data-phone")});
+    if($("lastPhone"))$("lastPhone").textContent=last;
+    if(!on.length){connected="";$("multiResult").textContent="No saved iPhone in the car — waiting…";return}
+    connected=on.indexOf(last)>-1?last:on[0];
+    $("multiResult").textContent="Connecting to "+connected+" automatically…"+(on.length>1&&connected===last?" (last-connected priority)":on.length>1?" (fallback)":"");
   }
-  if (btnNight) btnNight.addEventListener("click", function () { setTheme(true); });
-  if (btnDay) btnDay.addEventListener("click", function () { setTheme(false); });
-  if (pillSun) pillSun.addEventListener("click", function () { setTheme(!nightMode); });
-
-  /* ---------- BMW-style speedometer (0-220 km/h) ---------- */
-  var gauge = document.getElementById("gaugeCanvas");
-  var topSpeedEl = document.getElementById("telTopSpeed");
-  var ctx = gauge ? gauge.getContext("2d") : null;
-  var currentSpeed = 0;
-  var targetSpeed = 0;
-  var topSpeed = 0;
-  var rafId = null;
-
-  function drawGauge() {
-    if (!ctx || !gauge) return;
-    var dpr = window.devicePixelRatio || 1;
-    var size = 290;
-    if (gauge.width !== size * dpr) {
-      gauge.width = size * dpr;
-      gauge.height = size * dpr;
-    }
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, size, size);
-
-    var cx = size / 2;
-    var cy = size / 2 + 4;
-    var rOuter = size * 0.45;
-    var rArc = rOuter - 10;
-    var rBezel = size * 0.195;
-    var START = 135 * Math.PI / 180;
-    var SWEEP = 270 * Math.PI / 180;
-    var MAX = 220;
-    var fontStack = "-apple-system, 'Segoe UI', Roboto, sans-serif";
-
-    var rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rOuter * 1.15);
-    rg.addColorStop(0, nightMode ? "rgba(255, 95, 40, 0.18)" : "rgba(56, 189, 248, 0.16)");
-    rg.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rOuter * 1.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.lineCap = "round";
-    ctx.lineWidth = 8.5;
-    ctx.strokeStyle = nightMode ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.18)";
-    ctx.beginPath();
-    ctx.arc(cx, cy, rArc, START, START + SWEEP);
-    ctx.stroke();
-
-    var sweepNow = SWEEP * (currentSpeed / MAX);
-    if (sweepNow > 0.015) {
-      var lg = ctx.createLinearGradient(cx - rArc, cy + rArc, cx + rArc, cy - rArc);
-      lg.addColorStop(0, nightMode ? "#FF6B2B" : "#38BDF8");
-      lg.addColorStop(1, nightMode ? "#FF2E4C" : "#FFFFFF");
-      ctx.strokeStyle = lg;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rArc, START, START + sweepNow);
-      ctx.stroke();
-    }
-
-    ctx.lineCap = "butt";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = "500 10.5px " + fontStack;
-    for (var s = 0; s <= MAX; s += 5) {
-      var rad = START + SWEEP * (s / MAX);
-      var cos = Math.cos(rad);
-      var sin = Math.sin(rad);
-      var major = s % 20 === 0;
-      var mid = s % 10 === 0;
-      var len = major ? 13 : (mid ? 9 : 5.5);
-      var rIn = rOuter - len;
-      var active = s <= currentSpeed;
-      ctx.lineWidth = major ? 2.2 : 1.1;
-      ctx.strokeStyle = active
-        ? (nightMode ? "#FF7B3B" : "#7AD7F0")
-        : (major ? "rgba(255,255,255,0.82)" : "rgba(255,255,255,0.30)");
-      ctx.beginPath();
-      ctx.moveTo(cx + rIn * cos, cy + rIn * sin);
-      ctx.lineTo(cx + rOuter * cos, cy + rOuter * sin);
-      ctx.stroke();
-      if (major) {
-        var rLbl = rOuter - 26;
-        ctx.fillStyle = active ? "#FFFFFF" : "rgba(255,255,255,0.68)";
-        ctx.fillText(String(s), cx + rLbl * cos, cy + rLbl * sin);
-      }
-    }
-
-    ctx.fillStyle = nightMode ? "rgba(8, 11, 18, 0.14)" : "rgba(18, 32, 50, 0.16)";
-    ctx.beginPath();
-    ctx.arc(cx, cy, rBezel, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = nightMode ? "rgba(255,255,255,0.21)" : "rgba(255,255,255,0.32)";
-    ctx.stroke();
-
-    var nRad = START + sweepNow;
-    var nCos = Math.cos(nRad);
-    var nSin = Math.sin(nRad);
-    ctx.lineCap = "round";
-    ctx.lineWidth = 3.6;
-    ctx.strokeStyle = nightMode ? "#FF3B30" : "#FF453A";
-    ctx.beginPath();
-    ctx.moveTo(cx + (rBezel + 4) * nCos, cy + (rBezel + 4) * nSin);
-    ctx.lineTo(cx + (rOuter - 5) * nCos, cy + (rOuter - 5) * nSin);
-    ctx.stroke();
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "300 62px " + fontStack;
-    ctx.fillText(String(Math.round(currentSpeed)), cx, cy - 2);
-    ctx.fillStyle = nightMode ? "#FF8C42" : "#7AD7F0";
-    ctx.font = "600 11px " + fontStack;
-    ctx.fillText("KM / H", cx, cy + 36);
-
-    ctx.restore();
-  }
-
-  function tickSpeed() {
-    var diff = targetSpeed - currentSpeed;
-    if (Math.abs(diff) < 0.25) {
-      currentSpeed = targetSpeed;
-      drawGauge();
-      rafId = null;
-      return;
-    }
-    currentSpeed += diff * 0.16;
-    var rounded = Math.round(currentSpeed);
-    if (rounded > topSpeed) {
-      topSpeed = rounded;
-      if (topSpeedEl) topSpeedEl.textContent = topSpeed + " km/h";
-    }
-    drawGauge();
-    rafId = window.requestAnimationFrame(tickSpeed);
-  }
-
-  function setSpeedTarget(v) {
-    targetSpeed = v;
-    if (reducedMotion.matches) {
-      currentSpeed = v;
-      if (v > topSpeed) {
-        topSpeed = v;
-        if (topSpeedEl) topSpeedEl.textContent = topSpeed + " km/h";
-      }
-      drawGauge();
-      return;
-    }
-    if (!rafId) rafId = window.requestAnimationFrame(tickSpeed);
-  }
-
-  var btnSweep = document.getElementById("btnSweep");
-  var sweepTimer = null;
-  if (btnSweep) {
-    btnSweep.addEventListener("click", function () {
-      if (sweepTimer) window.clearTimeout(sweepTimer);
-      setSpeedTarget(128);
-      sweepTimer = window.setTimeout(function () { setSpeedTarget(0); }, 1100);
-    });
-  }
-
-  drawGauge();
-  if (!reducedMotion.matches) {
-    window.setTimeout(function () { setSpeedTarget(64); }, 350);
-    window.setTimeout(function () { setSpeedTarget(0); }, 1350);
-  }
-
-  /* ---------- Setup checklist (localStorage, this device only) ---------- */
-  var STORAGE_KEY = "carhome-setup-checklist-v1";
-  var boxes = Array.prototype.slice.call(
-    document.querySelectorAll('.step-check input[type="checkbox"][data-step]')
-  );
-  var statusEl = document.getElementById("checklistStatus");
-
-  function loadChecklist() {
-    try {
-      var raw = window.localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function saveChecklist(state) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) { /* private mode etc. — checklist still works for the session */ }
-  }
-
-  function renderChecklistStatus() {
-    var done = boxes.filter(function (b) { return b.checked; }).length;
-    if (statusEl) {
-      statusEl.textContent = done === boxes.length && boxes.length > 0
-        ? "All " + boxes.length + " done — instant wake setup complete."
-        : done + " of " + boxes.length + " done";
-    }
-  }
-
-  var saved = loadChecklist();
-  boxes.forEach(function (box) {
-    box.checked = saved[box.getAttribute("data-step")] === true;
-    box.addEventListener("change", function () {
-      var state = loadChecklist();
-      state[box.getAttribute("data-step")] = box.checked;
-      saveChecklist(state);
-      renderChecklistStatus();
-    });
-  });
-  renderChecklistStatus();
-
-  /* ---------- Reveal on scroll ---------- */
-  var revealEls = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window && !reducedMotion.matches) {
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12 });
-    revealEls.forEach(function (el) { observer.observe(el); });
-  } else {
-    revealEls.forEach(function (el) { el.classList.add("is-visible"); });
-  }
-
-  /* ---------- PWA install prompt ---------- */
-  var installBtn = document.getElementById("installBtn");
-  var deferredPrompt = null;
-
-  window.addEventListener("beforeinstallprompt", function (event) {
-    event.preventDefault();
-    deferredPrompt = event;
-    if (installBtn) installBtn.hidden = false;
-  });
-
-  if (installBtn) {
-    installBtn.addEventListener("click", function () {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.then(function () {
-        deferredPrompt = null;
-        installBtn.hidden = true;
-      }).catch(function () {
-        deferredPrompt = null;
-        installBtn.hidden = true;
-      });
-    });
-  }
-
-  window.addEventListener("appinstalled", function () {
-    deferredPrompt = null;
-    if (installBtn) installBtn.hidden = true;
-  });
-
-  /* ---------- Service worker (same-origin static shell only) ---------- */
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function () {
-        /* offline support is optional; page works without it */
-      });
-    });
-  }
+  document.querySelectorAll(".phone").forEach(function(b){b.addEventListener("click",function(){b.classList.toggle("is-on");b.setAttribute("aria-pressed",String(b.classList.contains("is-on")));updateMulti()})});
+  if($("setLast"))$("setLast").addEventListener("click",function(){if(connected)last=connected;updateMulti()});
+  updateMulti();
+  /* checklist */
+  var boxes=[].slice.call(document.querySelectorAll("[data-check]"));
+  function checklist(){var done=0;boxes.forEach(function(b){if(b.checked)done++;try{localStorage.setItem("dash-check-"+b.getAttribute("data-check"),b.checked?"1":"")}catch(e){}});
+    if($("checklistStatus"))$("checklistStatus").textContent=done+" of "+boxes.length+" done"+(done===boxes.length?" — ready to drive 🎉":"")}
+  boxes.forEach(function(b){try{b.checked=localStorage.getItem("dash-check-"+b.getAttribute("data-check"))==="1"}catch(e){}b.addEventListener("change",checklist)});checklist();
+  /* copy links */
+  document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){var t=b.getAttribute("data-copy");
+    function done(){var old=b.textContent;b.textContent="Link copied ✓";setTimeout(function(){b.textContent=old},1600)}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done).catch(done);else done()})});
+  /* reveal */
+  if("IntersectionObserver" in window&&!reduced.matches){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.12});
+    document.querySelectorAll(".reveal").forEach(function(el){io.observe(el)})}
+  else document.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in")});
+  /* install + service worker */
+  var deferred=null;
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;if($("installBtn"))$("installBtn").hidden=false});
+  if($("installBtn"))$("installBtn").addEventListener("click",function(){if(deferred){deferred.prompt();deferred=null;$("installBtn").hidden=true}});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(function(){});
 })();
