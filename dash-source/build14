@@ -1,0 +1,15 @@
+set -e
+source config
+mkdir -p classes14 ext14 /mnt/data
+java -jar kit/ecj-3.37.0.jar -8 -proc:none -nowarn -classpath sdk.jar -d classes14 native14/*.java
+d8 --lib sdk.jar --min-api 26 --output ext14 $(find classes14 -name '*.class')
+java -jar apktool.jar b -f dash14 -o unsignedgrid.apk
+cp ext14/classes.dex ext14/classes2.dex
+zip -jq unsignedgrid.apk ext14/classes2.dex
+zipalign -f 4 unsignedgrid.apk gridaligned.apk
+a=/mnt/data/Dash-1.4.apk
+apksigner sign --ks test.p12 --ks-pass file:password --v4-signing-enabled false --out "$a" gridaligned.apk
+apksigner verify --min-sdk-version 26 "$a"
+zipalign -c 4 "$a"
+unzip -tq "$a"
+aapt dump badging "$a"|head -10
