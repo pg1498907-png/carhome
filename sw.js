@@ -2,16 +2,18 @@
 
 /* CarHome service worker.
    Cache-first for the same-origin static shell only.
-   CarHome.apk is deliberately never cached or intercepted,
+   Dash-1.3.apk is deliberately never cached or intercepted,
    so downloads always come fresh from the network. */
 
-var CACHE_NAME = "carhome-shell-v1";
+var CACHE_NAME = "carhome-shell-v2";
 var SHELL_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png",
   "./manifest.webmanifest"
 ];
 
@@ -43,7 +45,7 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
 
   /* Never intercept the APK download. */
-  if (url.pathname.endsWith("/CarHome.apk")) return;
+  if (url.pathname.endsWith("/Dash-1.3.apk")) return;
 
   var isShell = SHELL_ASSETS.some(function (asset) {
     return new URL(asset, self.registration.scope).pathname === url.pathname;
