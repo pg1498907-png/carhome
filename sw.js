@@ -5,7 +5,7 @@
    APK/ZIP downloads are deliberately never cached or intercepted,
    so downloads always come fresh from the network. */
 
-var CACHE_NAME = "carhome-shell-v4";
+var CACHE_NAME = "carhome-shell-v5";
 var SHELL_ASSETS = [
   "./",
   "./index.html",
