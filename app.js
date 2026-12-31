@@ -46,8 +46,8 @@
   boxes.forEach(function(b){try{b.checked=localStorage.getItem("dash-check-"+b.getAttribute("data-check"))==="1"}catch(e){}b.addEventListener("change",checklist)});checklist();
   /* copy links */
   document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){var t=b.getAttribute("data-copy");
-    function done(){var old=b.textContent;b.textContent="Link copied ✓";setTimeout(function(){b.textContent=old},1600)}
-    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done).catch(done);else done()})});
+    function flash(msg,ok){if(!b.dataset.label)b.dataset.label=b.textContent;b.textContent=msg;b.classList.toggle("is-success",!!ok);clearTimeout(b._t);b._t=setTimeout(function(){b.textContent=b.dataset.label;b.classList.remove("is-success")},1800)}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){flash("Link copied ✓",true)}).catch(function(){flash("Copy failed — long-press link",false)});else flash("Copy failed — long-press link",false)})});
   /* reveal */
   if("IntersectionObserver" in window&&!reduced.matches){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.12});
     document.querySelectorAll(".reveal").forEach(function(el){io.observe(el)})}
@@ -57,4 +57,45 @@
   window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;if($("installBtn"))$("installBtn").hidden=false});
   if($("installBtn"))$("installBtn").addEventListener("click",function(){if(deferred){deferred.prompt();deferred=null;$("installBtn").hidden=true}});
   if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(function(){});
+})();
+
+/* design system v6: native 3D glass tilt + night-to-day scroll + button success */
+(function(){
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var cockpit = document.querySelector(".cockpit");
+  if (cockpit && !reduce && window.matchMedia("(hover:hover)").matches) {
+    var hero = document.querySelector(".hero");
+    hero.addEventListener("pointermove", function(e){
+      var r = cockpit.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      if (x < -0.4 || x > 1.4 || y < -0.4 || y > 1.4) return;
+      document.documentElement.style.setProperty("--ry", ((x - 0.5) * 7).toFixed(2) + "deg");
+      document.documentElement.style.setProperty("--rx", ((0.5 - y) * 5).toFixed(2) + "deg");
+      document.documentElement.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+      document.documentElement.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+    });
+    hero.addEventListener("pointerleave", function(){
+      document.documentElement.style.setProperty("--rx", "0deg");
+      document.documentElement.style.setProperty("--ry", "0deg");
+    });
+  }
+  if (!reduce) {
+    var ticking = false;
+    window.addEventListener("scroll", function(){
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(function(){
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        var p = max > 0 ? Math.min(1, window.scrollY / max) : 0;
+        document.documentElement.style.setProperty("--dawn", (p * 0.9).toFixed(3));
+        ticking = false;
+      });
+    }, {passive:true});
+  }
+  document.querySelectorAll('a.btn[href$=".apk"],a.btn[href$=".zip"]').forEach(function(a){
+    a.addEventListener("click", function(){
+      if(!a.dataset.label)a.dataset.label=a.textContent;
+      a.classList.add("is-success"); a.textContent = "Starting download…";
+      clearTimeout(a._t); a._t=setTimeout(function(){ a.classList.remove("is-success"); a.textContent = a.dataset.label; }, 2400);
+    });
+  });
 })();

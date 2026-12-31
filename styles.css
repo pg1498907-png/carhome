@@ -130,3 +130,72 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;col
   .cockpit-mid canvas{width:min(320px,100%)}
   #features .cards.three>*:last-child,#setup .cards.three>*:last-child{grid-column:auto}
 }
+
+/* design system v6 — screenshot rules, adapted for CSP/mobile/headunit
+   3 brand colours: dusk sky 60 / deep violet 30 / orange CTA 10
+   2 fonts: system display + system mono labels. 8pt spacing scale. */
+:root{
+  --dusk:#0a1028; --violet:#4c1d95; --cta:#ff7a1a;
+  --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+  --font-label:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --s1:8px;--s2:16px;--s3:24px;--s4:32px;--s5:48px;
+  --dawn:0; --rx:0deg; --ry:0deg; --mx:50%; --my:50%;
+}
+body{font-family:var(--font-display);background:var(--dusk)}
+.bg{background:
+  radial-gradient(900px 560px at 12% -5%,rgba(76,29,149,.55),transparent 62%),
+  radial-gradient(820px 520px at 92% 8%,rgba(255,122,26,.14),transparent 62%),
+  linear-gradient(180deg,var(--dusk) 0%,#171038 55%,var(--dusk) 100%)}
+.bg::after{content:"";position:absolute;inset:0;opacity:var(--dawn);
+  background:linear-gradient(180deg,rgba(125,211,252,.20),rgba(255,183,122,.16) 55%,rgba(76,29,149,.10));
+  transition:opacity .2s linear}
+.kicker,.tag,.stats span,dt{font-family:var(--font-label)}
+h1{font-size:clamp(48px,8.5vw,124px)}
+.lede{font-size:clamp(18px,2.2vw,30px);line-height:1.55}
+.sec-head h2{font-size:clamp(32px,4.5vw,56px)}
+.sec-head p,.card p{font-size:clamp(15px,1.4vw,18px)}
+.section{padding:calc(var(--s5) * 2) 0}
+.cards{gap:var(--s3)} .card{padding:var(--s4)}
+#downloads .card{padding:var(--s4)}
+.hero{gap:var(--s5)}
+/* orange reserved for CTA (10%) */
+.btn.primary,#downloads .btn.accent{background:linear-gradient(135deg,#ea580c,var(--cta));border-color:rgba(255,199,154,.55);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 32px rgba(255,122,26,.30)}
+.btn.accent{background:rgba(255,122,26,.14);border-color:rgba(255,122,26,.5);color:#ffc79a}
+h1 span{background:linear-gradient(92deg,#e0f2fe,#c4b5fd 55%,#ffb37a);-webkit-background-clip:text;background-clip:text}
+.kicker,.tag,.accent-card .tag{color:#c4b5fd!important}
+.kicker::before{background:linear-gradient(90deg,transparent,rgba(196,181,253,.9))}
+.section{border-top-color:rgba(196,181,253,.14)}
+.stats div{border-top-color:rgba(196,181,253,.4)}
+/* 3D glass hero (native, no Three.js CDN — CSP + headunit safe) */
+.hero{perspective:1200px}
+.cockpit{transform:rotateX(var(--rx)) rotateY(var(--ry));transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1);will-change:transform;position:relative}
+.cockpit::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(420px circle at var(--mx) var(--my),rgba(255,255,255,.16),transparent 55%)}
+/* micro interactions: hover / press / success / focus on every button */
+.btn,.phone,.chip{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s,box-shadow .18s,border-color .18s}
+.btn:active,.phone:active,.chip:active{transform:scale(.97)}
+.btn:focus-visible,.phone:focus-visible,.chip:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--cta);outline-offset:3px}
+.btn.is-success{background:linear-gradient(135deg,#047857,#10b981)!important;border-color:rgba(110,231,183,.6)!important;color:#fff!important}
+@media(hover:hover){.btn:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(0,0,0,.35)}}
+@media(max-width:680px){
+  h1{font-size:clamp(42px,13vw,56px)} .lede{font-size:18px}
+  .section{padding:var(--s5) 0} .card,#downloads .card{padding:var(--s3)}
+  .cockpit{transform:none}
+}
+@media(prefers-reduced-motion:reduce){.cockpit{transform:none!important}.bg::after{transition:none}}
+
+/* team must-fixes v6.1 */
+:root{--on-cta:#1a0e02}
+h1{font-size:clamp(48px,7vw,96px)}
+.btn.primary,#downloads .btn.accent{color:var(--on-cta)}
+.cockpit{isolation:isolate;transition:none}
+.cockpit.reveal.in{transform:perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry));transition:opacity .6s ease}
+.cockpit::before{z-index:0}.cockpit>*{position:relative;z-index:1}
+.bg::after{transition:none}
+@media(scripting:enabled){.reveal{opacity:0}}
+@media(scripting:none){.reveal{opacity:1!important;transform:none!important}}
+@media(hover:hover) and (pointer:fine){.btn:hover{transform:translateY(-2px)}}
+.btn:hover:active,.phone:hover:active,.chip:hover:active{transform:scale(.97)}
+@media(hover:none),(pointer:coarse),(max-width:680px){.cockpit.reveal.in{transform:none}}
+@media(prefers-reduced-motion:reduce){.cockpit.reveal.in{transform:none!important}}
+code{font-family:var(--font-label)}
